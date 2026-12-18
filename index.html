@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#F4A261" />
-  <title>Piggy Ledger</title>
+  <title>記帳本</title>
   <link rel="manifest" href="./manifest.json" />
   <style>
     :root {
@@ -16,6 +16,7 @@
       --accent-soft: #fdebe5;
       --border: #e7e2d8;
       --danger: #c0392b;
+      --ok: #2a9d8f;
     }
     * { box-sizing: border-box; }
     body {
@@ -24,12 +25,9 @@
       background: radial-gradient(circle at top, #fff6ea 0%, var(--bg) 55%);
       color: var(--text);
       min-height: 100dvh;
-      padding: 20px 14px 48px;
+      padding: 20px 14px 56px;
     }
-    .app {
-      max-width: 520px;
-      margin: 0 auto;
-    }
+    .app { max-width: 540px; margin: 0 auto; }
     .hero {
       background: linear-gradient(135deg, #f4a261 0%, #e76f51 100%);
       color: #fff;
@@ -42,15 +40,55 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 13px;
-      opacity: 0.92;
+      gap: 10px;
+      margin-bottom: 10px;
     }
-    .total {
+    .month-picker {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.2);
+      padding: 4px 8px;
+      border-radius: 12px;
+    }
+    .month-picker input[type="month"] {
+      border: none;
+      background: transparent;
+      color: #fff;
+      font-weight: 700;
+      padding: 2px 4px;
+      width: auto;
+    }
+    .remain-label { font-size: 13px; opacity: 0.92; }
+    .remain {
       font-size: 36px;
       font-weight: 800;
       letter-spacing: -0.5px;
-      margin: 8px 0 2px;
+      margin: 2px 0 10px;
     }
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 13px;
+      background: rgba(0, 0, 0, 0.12);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+    .bar-wrap {
+      margin-top: 10px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.28);
+      overflow: hidden;
+    }
+    .bar {
+      height: 100%;
+      width: 0%;
+      background: #fff;
+      transition: width 0.2s ease;
+    }
+    .bar.over { background: #ffe066; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -59,9 +97,19 @@
       box-shadow: 0 4px 16px rgba(31, 36, 33, 0.04);
       margin-bottom: 14px;
     }
+    .budget-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .budget-row label {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
     form {
       display: grid;
-      grid-template-columns: 1.2fr 0.9fr 1fr;
+      grid-template-columns: 1fr 1fr;
       gap: 10px;
     }
     input, select, button {
@@ -77,8 +125,8 @@
       outline: 2px solid rgba(231, 111, 81, 0.3);
       border-color: var(--accent);
     }
+    .span-2 { grid-column: 1 / -1; }
     .btn-primary {
-      grid-column: 1 / -1;
       border: none;
       background: var(--text);
       color: #fff;
@@ -86,14 +134,55 @@
       padding: 12px;
       cursor: pointer;
     }
-    .btn-primary:active { transform: scale(0.99); }
+    .btn-ghost {
+      border: 1px solid var(--border);
+      background: #faf9f6;
+      color: var(--text);
+      font-size: 12px;
+      padding: 6px 10px;
+      width: auto;
+      cursor: pointer;
+    }
+    .btn-danger {
+      border: 1px solid #f2c6c2;
+      background: #fdf2f1;
+      color: var(--danger);
+      font-size: 12px;
+      padding: 6px 10px;
+      width: auto;
+      cursor: pointer;
+    }
     .list-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 10px;
-      font-size: 14px;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
       color: var(--muted);
+    }
+    .filter-row input[type="date"] {
+      width: auto;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+    .day-group { margin-bottom: 14px; }
+    .day-group:last-child { margin-bottom: 0; }
+    .day-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 0 4px 6px;
+      border-bottom: 1px solid #efece4;
+      margin-bottom: 8px;
     }
     .items {
       list-style: none;
@@ -106,7 +195,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 12px 14px;
+      padding: 11px 13px;
       border-radius: 14px;
       background: #faf9f6;
       border: 1px solid #efece4;
@@ -121,12 +210,7 @@
       margin-right: 6px;
       font-weight: 600;
     }
-    .item-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-    }
+    .item-right { display: flex; align-items: center; gap: 10px; font-weight: 700; }
     .del {
       border: none;
       background: transparent;
@@ -136,111 +220,232 @@
       width: auto;
     }
     .del:hover { color: var(--danger); }
-    .empty {
-      text-align: center;
-      color: var(--muted);
-      padding: 22px 8px;
-      font-size: 14px;
-    }
-    @media (max-width: 480px) {
-      form { grid-template-columns: 1fr 1fr; }
-      #item { grid-column: 1 / -1; }
-    }
+    .empty { text-align: center; color: var(--muted); padding: 20px 8px; font-size: 14px; }
   </style>
 </head>
 <body>
   <main class="app">
     <section class="hero">
       <div class="hero-top">
-        <span>Piggy Ledger</span>
-        <span id="count">0 筆紀錄</span>
+        <strong>Piggy Ledger</strong>
+        <div class="month-picker">
+          <button type="button" id="prevMonth" class="del" style="color:#fff;">◀</button>
+          <input type="month" id="monthInput" />
+          <button type="button" id="nextMonth" class="del" style="color:#fff;">▶</button>
+        </div>
       </div>
-      <div class="total" id="total">$0</div>
-      <div style="font-size:13px;opacity:0.9;">本機自動儲存（localStorage）</div>
+      <div class="remain-label" id="remainLabel">本月剩餘預算</div>
+      <div class="remain" id="remain">$0</div>
+      <div class="stats">
+        <div>月預算：<strong id="budgetText">$0</strong></div>
+        <div style="text-align:right;">已扣款：<strong id="spentText">$0</strong>（<span id="countText">0</span> 筆）</div>
+      </div>
+      <div class="bar-wrap"><div class="bar" id="bar"></div></div>
     </section>
 
     <section class="card">
-      <form id="f">
-        <input id="item" placeholder="項目（例如：無糖烏龍綠）" required />
-        <select id="cat">
+      <div class="budget-row">
+        <label for="budgetInput">設定月預算</label>
+        <input id="budgetInput" type="number" min="0" step="1" placeholder="輸入本月預算（例如 12000）" />
+        <button type="button" id="saveBudget" class="btn-ghost">儲存</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <form id="entryForm">
+        <input id="dateInput" type="date" required />
+        <select id="catInput">
           <option value="餐飲">餐飲</option>
           <option value="交通">交通</option>
           <option value="日用">日用</option>
           <option value="娛樂">娛樂</option>
         </select>
-        <input id="amt" type="number" min="0" step="1" placeholder="金額" required />
-        <button class="btn-primary" type="submit">記一筆</button>
+        <input id="itemInput" class="span-2" placeholder="項目（例如：無糖烏龍綠、便當）" required />
+        <input id="amtInput" class="span-2" type="number" min="1" step="1" placeholder="扣款金額" required />
+        <button class="btn-primary span-2" type="submit">記帳扣款</button>
       </form>
     </section>
 
     <section class="card">
       <div class="list-head">
-        <span>近期明細</span>
-        <button id="clearAll" type="button" class="del" style="font-size:12px;">清空全部</button>
+        <div class="filter-row">
+          <span>日期篩選：</span>
+          <input id="filterDate" type="date" />
+          <button type="button" id="clearFilter" class="btn-ghost">全部</button>
+        </div>
+        <button type="button" id="resetMonth" class="btn-danger">歸零本月</button>
       </div>
-      <ul id="list" class="items"></ul>
+      <div id="groups"></div>
     </section>
   </main>
 
   <script>
-    const KEY = "piggy-ledger-items";
+    const STORAGE_KEY = "piggy-ledger-v2";
     const $ = (id) => document.getElementById(id);
-    const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
-    const save = (rows) => localStorage.setItem(KEY, JSON.stringify(rows));
 
-    function render() {
-      const rows = load();
-      const sum = rows.reduce((acc, r) => acc + Number(r.amt || 0), 0);
-      $("total").textContent = `$${sum.toLocaleString()}`;
-      $("count").textContent = `${rows.length} 筆紀錄`;
+    const todayStr = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
 
-      if (!rows.length) {
-        $("list").innerHTML = `<li class="empty">還沒有記帳資料，先記一筆看看吧。</li>`;
-        return;
-      }
-      $("list").innerHTML = rows.map((r, i) => `
-        <li class="item">
-          <div>
-            <span class="tag">${r.cat || "其他"}</span>
-            <span>${r.item}</span>
-          </div>
-          <div class="item-right">
-            <span>-$${Number(r.amt).toLocaleString()}</span>
-            <button class="del" type="button" data-i="${i}" title="刪除">✕</button>
-          </div>
-        </li>
-      `).join("");
+    const loadState = () => {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (raw && raw.budgets && raw.entries) return raw;
+      return { budgets: {}, entries: [] };
+    };
+
+    const saveState = (state) => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    let state = loadState();
+    let currentMonth = todayStr().slice(0, 7);
+
+    function shiftMonth(ym, delta) {
+      const [y, m] = ym.split("-").map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     }
 
-    $("f").addEventListener("submit", (e) => {
+    function syncInputsForMonth() {
+      $("monthInput").value = currentMonth;
+      $("budgetInput").value = state.budgets[currentMonth] ?? "";
+      const today = todayStr();
+      $("dateInput").value = today.startsWith(currentMonth) ? today : `${currentMonth}-01`;
+      $("filterDate").value = "";
+    }
+
+    function render() {
+      const budget = Number(state.budgets[currentMonth] || 0);
+      const monthEntries = state.entries
+        .filter((e) => e.date.startsWith(currentMonth))
+        .sort((a, b) => (b.date.localeCompare(a.date) || b.id - a.id));
+
+      const spent = monthEntries.reduce((sum, e) => sum + Number(e.amt || 0), 0);
+      const remain = budget - spent;
+
+      $("budgetText").textContent = `$${budget.toLocaleString()}`;
+      $("spentText").textContent = `$${spent.toLocaleString()}`;
+      $("countText").textContent = monthEntries.length;
+
+      if (remain < 0) {
+        $("remainLabel").textContent = "已超出預算";
+        $("remain").textContent = `-$${Math.abs(remain).toLocaleString()}`;
+      } else {
+        $("remainLabel").textContent = "本月剩餘預算";
+        $("remain").textContent = `$${remain.toLocaleString()}`;
+      }
+
+      const ratio = budget > 0 ? Math.min(100, (spent / budget) * 100) : 0;
+      $("bar").style.width = `${ratio}%`;
+      $("bar").classList.toggle("over", budget > 0 && spent > budget);
+
+      const filterVal = $("filterDate").value;
+      const visible = filterVal ? monthEntries.filter((e) => e.date === filterVal) : monthEntries;
+
+      if (!visible.length) {
+        $("groups").innerHTML = `<div class="empty">這個月份${filterVal ? `（${filterVal}）` : ""}還沒有扣款紀錄。</div>`;
+        return;
+      }
+
+      const byDate = new Map();
+      for (const e of visible) {
+        if (!byDate.has(e.date)) byDate.set(e.date, []);
+        byDate.get(e.date).push(e);
+      }
+
+      $("groups").innerHTML = Array.from(byDate.entries()).map(([date, list]) => {
+        const daySum = list.reduce((s, x) => s + Number(x.amt || 0), 0);
+        return `
+          <div class="day-group">
+            <div class="day-head">
+              <span>${date}</span>
+              <span>小計 -$${daySum.toLocaleString()}</span>
+            </div>
+            <ul class="items">
+              ${list.map((x) => `
+                <li class="item">
+                  <div>
+                    <span class="tag">${x.cat}</span>
+                    <span>${x.item}</span>
+                  </div>
+                  <div class="item-right">
+                    <span>-$${Number(x.amt).toLocaleString()}</span>
+                    <button class="del" type="button" data-del="${x.id}" title="刪除">✕</button>
+                  </div>
+                </li>
+              `).join("")}
+            </ul>
+          </div>
+        `;
+      }).join("");
+    }
+
+    $("saveBudget").addEventListener("click", () => {
+      const val = Math.max(0, Number($("budgetInput").value || 0));
+      state.budgets[currentMonth] = val;
+      saveState(state);
+      render();
+    });
+
+    $("entryForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      const rows = load();
-      rows.unshift({
-        item: $("item").value.trim(),
-        cat: $("cat").value,
-        amt: Number($("amt").value)
-      });
-      save(rows);
-      e.target.reset();
-      $("cat").value = "餐飲";
+      const date = $("dateInput").value;
+      const item = $("itemInput").value.trim();
+      const cat = $("catInput").value;
+      const amt = Math.max(0, Number($("amtInput").value || 0));
+      if (!date || !item || !amt) return;
+
+      state.entries.push({ id: Date.now(), date, item, cat, amt });
+      saveState(state);
+      currentMonth = date.slice(0, 7);
+      syncInputsForMonth();
+      $("itemInput").value = "";
+      $("amtInput").value = "";
       render();
     });
 
-    $("list").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-i]");
+    $("groups").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-del]");
       if (!btn) return;
-      const rows = load();
-      rows.splice(Number(btn.dataset.i), 1);
-      save(rows);
+      const id = Number(btn.dataset.del);
+      state.entries = state.entries.filter((x) => x.id !== id);
+      saveState(state);
       render();
     });
 
-    $("clearAll").addEventListener("click", () => {
-      if (!load().length) return;
-      save([]);
+    $("resetMonth").addEventListener("click", () => {
+      const ok = confirm(`確定要歸零 ${currentMonth} 的所有記帳紀錄嗎？`);
+      if (!ok) return;
+      state.entries = state.entries.filter((x) => !x.date.startsWith(currentMonth));
+      saveState(state);
       render();
     });
 
+    $("monthInput").addEventListener("change", (e) => {
+      if (!e.target.value) return;
+      currentMonth = e.target.value;
+      syncInputsForMonth();
+      render();
+    });
+
+    $("prevMonth").addEventListener("click", () => {
+      currentMonth = shiftMonth(currentMonth, -1);
+      syncInputsForMonth();
+      render();
+    });
+
+    $("nextMonth").addEventListener("click", () => {
+      currentMonth = shiftMonth(currentMonth, 1);
+      syncInputsForMonth();
+      render();
+    });
+
+    $("filterDate").addEventListener("change", render);
+    $("clearFilter").addEventListener("click", () => {
+      $("filterDate").value = "";
+      render();
+    });
+
+    syncInputsForMonth();
     render();
   </script>
 </body>
