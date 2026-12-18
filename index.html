@@ -234,11 +234,12 @@
           <button type="button" id="nextMonth" class="del" style="color:#fff;">▶</button>
         </div>
       </div>
-      <div class="remain-label" id="remainLabel">本月剩餘預算</div>
+      <div class="remain-label" id="remainLabel">本月/本週剩餘預算</div>
       <div class="remain" id="remain">$0</div>
       <div class="stats">
         <div>預算：<strong id="budgetText">$0</strong></div>
         <div style="text-align:right;">已扣款：<strong id="spentText">$0</strong>（<span id="countText">0</span> 筆）</div>
+        <div style="grid-column:1 / -1;font-size:12px;opacity:0.92;">本週已扣款：<strong id="weekSpentText">$0</strong></div>
       </div>
       <div class="bar-wrap"><div class="bar" id="bar"></div></div>
     </section>
@@ -246,7 +247,7 @@
     <section class="card">
       <div class="budget-row">
         <label for="budgetInput">設定預算</label>
-        <input id="budgetInput" type="number" min="0" step="1" placeholder="輸入預算（例如 12000）" />
+        <input id="budgetInput" type="number" min="0" step="1" placeholder="輸入預算（例如 2000）" />
         <button type="button" id="saveBudget" class="btn-ghost">儲存</button>
       </div>
     </section>
@@ -283,9 +284,18 @@
     const STORAGE_KEY = "piggy-ledger-v2";
     const $ = (id) => document.getElementById(id);
 
-    const todayStr = () => {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const formatDateLocal = (d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+    const todayStr = () => formatDateLocal(new Date());
+
+    const getWeekRange = (refDateStr) => {
+      const [y, m, day] = refDateStr.split("-").map(Number);
+      const ref = new Date(y, m - 1, day);
+      const weekday = (ref.getDay() + 6) % 7; // 週一為 0
+      const start = new Date(y, m - 1, day - weekday);
+      const end = new Date(y, m - 1, day - weekday + 6);
+      return { start: formatDateLocal(start), end: formatDateLocal(end) };
     };
 
     const loadState = () => {
@@ -297,7 +307,8 @@
     const saveState = (state) => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 
     let state = loadState();
-    let currentMonth = todayStr().slice(0, 7);
+    const initialToday = todayStr();
+    let currentMonth = initialToday.slice(0, 7);
 
     function shiftMonth(ym, delta) {
       const [y, m] = ym.split("-").map(Number);
@@ -322,15 +333,23 @@
       const spent = monthEntries.reduce((sum, e) => sum + Number(e.amt || 0), 0);
       const remain = budget - spent;
 
+      const today = todayStr();
+      const weekRef = today.startsWith(currentMonth) ? today : `${currentMonth}-01`;
+      const { start, end } = getWeekRange(weekRef);
+      const weekSpent = state.entries
+        .filter((e) => e.date >= start && e.date <= end)
+        .reduce((sum, e) => sum + Number(e.amt || 0), 0);
+
       $("budgetText").textContent = `$${budget.toLocaleString()}`;
       $("spentText").textContent = `$${spent.toLocaleString()}`;
       $("countText").textContent = monthEntries.length;
+      $("weekSpentText").textContent = `$${weekSpent.toLocaleString()}`;
 
       if (remain < 0) {
         $("remainLabel").textContent = "已超出預算";
         $("remain").textContent = `-$${Math.abs(remain).toLocaleString()}`;
       } else {
-        $("remainLabel").textContent = "本月剩餘預算";
+        $("remainLabel").textContent = "本月/本週剩餘預算";
         $("remain").textContent = `$${remain.toLocaleString()}`;
       }
 
@@ -365,76 +384,6 @@
                 <li class="item">
                   <div>
                     <span class="tag">${x.cat}</span>
-                    <span>${x.item}</span> </div> <div class="item-right"> <span>-$${Number(x.amt).toLocaleString()}</span>
-                    <button class="del" type="button" data-del="${x.id}" title="刪除">✕</button>
+                    <span>${x.item}</span>
                   </div>
-                </li>
-              `).join("")}
-            </ul>
-          </div>
-        `;
-      }).join("");
-    }
-
-    $("saveBudget").addEventListener("click", () => {
-      const val = Math.max(0, Number($("budgetInput").value || 0));
-      state.budgets[currentMonth] = val;
-      saveState(state);
-      render();
-    });
-
-    $("entryForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const date = $("dateInput").value;
-      const item = $("itemInput").value.trim();
-      const cat = $("catInput").value;
-      const amt = Math.max(0, Number($("amtInput").value || 0));
-      if (!date || !item || !amt) return;
-
-      state.entries.push({ id: Date.now(), date, item, cat, amt });
-      saveState(state);
-      currentMonth = date.slice(0, 7);
-      syncInputsForMonth();
-      $("itemInput").value = "";
-      $("amtInput").value = "";
-      render();
-    });
-
-    $("groups").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-del]");
-      if (!btn) return;
-      const id = Number(btn.dataset.del);
-      state.entries = state.entries.filter((x) => x.id !== id);
-      saveState(state);
-      render();
-    });
-
-    $("resetMonth").addEventListener("click", () => {
-      const ok = confirm(`確定要歸零 ${currentMonth} 的所有記帳紀錄嗎？`);
-      if (!ok) return;
-      state.entries = state.entries.filter((x) => !x.date.startsWith(currentMonth));
-      saveState(state);
-      render();
-    });
-
-    $("monthInput").addEventListener("change", (e) => {
-      if (!e.target.value) return;
-      currentMonth = e.target.value;
-      syncInputsForMonth();
-      render();
-    });
-
-    $("prevMonth").addEventListener("click", () => {
-      currentMonth = shiftMonth(currentMonth, -1);
-      syncInputsForMonth();
-      render();
-    });
-
-    $("nextMonth").addEventListener("click", () => {
-      currentMonth = shiftMonth(currentMonth, 1);
-      syncInputsForMonth();
-      render();
-    });
-
-    $("filterDate").addEventListener("change", render);
-    $("
+                  <div class="item-right
