@@ -227,14 +227,14 @@
   <main class="app">
     <section class="hero">
       <div class="hero-top">
-        <strong>Piggy Ledger</strong>
+        <strong>個人記帳本</strong>
         <div class="month-picker">
           <button type="button" id="prevMonth" class="del" style="color:#fff;">◀</button>
           <input type="month" id="monthInput" />
           <button type="button" id="nextMonth" class="del" style="color:#fff;">▶</button>
         </div>
       </div>
-      <div class="remain-label" id="remainLabel">剩餘預算</div>
+      <div class="remain-label" id="remainLabel">本月剩餘預算</div>
       <div class="remain" id="remain">$0</div>
       <div class="stats">
         <div>預算：<strong id="budgetText">$0</strong></div>
@@ -246,7 +246,7 @@
     <section class="card">
       <div class="budget-row">
         <label for="budgetInput">設定預算</label>
-        <input id="budgetInput" type="number" min="0" step="1" placeholder="輸入預算（例如 2000）" />
+        <input id="budgetInput" type="number" min="0" step="1" placeholder="輸入預算（例如 12000）" />
         <button type="button" id="saveBudget" class="btn-ghost">儲存</button>
       </div>
     </section>
@@ -273,7 +273,7 @@
           <input id="filterDate" type="date" />
           <button type="button" id="clearFilter" class="btn-ghost">全部</button>
         </div>
-        <button type="button" id="resetMonth" class="btn-danger">歸零本月</button>
+        <button type="button" id="resetMonth" class="btn-danger">歸零</button>
       </div>
       <div id="groups"></div>
     </section>
@@ -365,10 +365,7 @@
                 <li class="item">
                   <div>
                     <span class="tag">${x.cat}</span>
-                    <span>${x.item}</span>
-                  </div>
-                  <div class="item-right">
-                    <span>-$${Number(x.amt).toLocaleString()}</span>
+                    <span>${x.item}</span> </div> <div class="item-right"> <span>-$${Number(x.amt).toLocaleString()}</span>
                     <button class="del" type="button" data-del="${x.id}" title="刪除">✕</button>
                   </div>
                 </li>
@@ -440,13 +437,4 @@
     });
 
     $("filterDate").addEventListener("change", render);
-    $("clearFilter").addEventListener("click", () => {
-      $("filterDate").value = "";
-      render();
-    });
-
-    syncInputsForMonth();
-    render();
-  </script>
-</body>
-</html>
+    $("
