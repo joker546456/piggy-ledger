@@ -8,37 +8,47 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
+
       - name: Setup Android SDK
-     env:
-       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-       ANDROID_HOME: /usr/local/lib/android/sdk
-     run: |
-       mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-       if [ ! -d "$ANDROID_SDK_ROOT/cmdline-tools/latest" ]; then
-         curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
-         unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
-         mv /tmp/cmdtools/cmdline-tools "$ANDROID_SDK_ROOT/cmdline-tools/latest"
-       fi
-       yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
-       yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" \
-         "platform-tools" \
-         "platforms;android-34" \
-         "build-tools;34.0.0"
+        env:
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          set -e
+          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+          if [ ! -d "$ANDROID_SDK_ROOT/cmdline-tools/latest" ]; then
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
+            mv /tmp/cmdtools/cmdline-tools "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+          fi
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0"
+
       - name: Install Bubblewrap CLI
         run: npm install -g @bubblewrap/cli
+
       - name: Build TWA APK
         env:
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          MANIFEST_URL: ${{ vars.PWA_MANIFEST_URL }}
           BUBBLEWRAP_KEYSTORE_PASSWORD: android123
           BUBBLEWRAP_KEY_PASSWORD: android123
         run: |
-          mkdir -p android-build
+          set -e
+          mkdir -p android-build/icons
           cd android-build
 
           keytool -genkeypair -v \
@@ -51,17 +61,64 @@ jobs:
             -keypass android123 \
             -dname "CN=PiggyLedger, OU=App, O=PiggyLedger, L=Taipei, S=TW, C=TW"
 
-          # 自動抓 manifest.json 第一張圖示；抓不到就用 repo 內現有圖示或跳過下載
-          MANIFEST_URL="${{ vars.PWA_MANIFEST_URL }}"
-          ICON_URL=$(curl -fsSL "$MANIFEST_URL" | node -e '
+          TARGET_MANIFEST="${MANIFEST_URL:-https://joker546456.github.io/piggy-ledger/manifest.json}"
+          ICON_URL=$(curl -fsSL "$TARGET_MANIFEST" | node -e '
             const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
             const icon = (d.icons && d.icons[0] && d.icons[0].src) || "";
             if (icon) console.log(new URL(icon, process.argv[1]).toString());
-          ' "$MANIFEST_URL" 2>/dev/null || true)
+          ' "$TARGET_MANIFEST" 2>/dev/null || true)
+
+          if [ -n "$ICON_URL" ] && curl -fsSL "$ICON_URL" -o ./icons/icon-512.png; then
+            echo "Downloaded icon: $ICON_URL"
+          else
+            echo "Fallback to generated 512x512 PNG"
+            node -e '
+              const fs = require("fs");
+              const zlib = require("zlib");
+              const crcTable = new Uint32Array(256);
+              for (let n = 0; n < 256; n++) {
+                let c = n;
+                for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+                crcTable[n] = c >>> 0;
+              }
+              function crc32(buf) {
+                let c = -1;
+                for (let i = 0; i < buf.length; i++) c = (c >>> 8) ^ crcTable[(c ^ buf[i]) & 0xff];
+                return (c ^ -1) >>> 0;
+              }
+              function chunk(type, data) {
+                const len = Buffer.alloc(4);
+                len.writeUInt32BE(data.length, 0);
+                const t = Buffer.from(type, "ascii");
+                const crc = Buffer.alloc(4);
+                crc.writeUInt32BE(crc32(Buffer.concat([t, data])), 0);
+                return Buffer.concat([len, t, data, crc]);
+              }
+              const w = 512, h = 512;
+              const raw = Buffer.alloc(h * (1 + w * 4));
+              for (let y = 0; y < h; y++) {
+                const row = y * (1 + w * 4);
+                raw[row] = 0;
+                for (let x = 0; x < w; x++) {
+                  const p = row + 1 + x * 4;
+                  raw[p] = 244; raw[p + 1] = 162; raw[p + 2] = 97; raw[p + 3] = 255;
+                }
+              }
+              const ihdr = Buffer.alloc(13);
+              ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4);
+              ihdr[8] = 8; ihdr[9] = 6;
+              const png = Buffer.concat([
+                Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+                chunk("IHDR", ihdr),
+                chunk("IDAT", zlib.deflateSync(raw)),
+                chunk("IEND", Buffer.alloc(0))
+              ]);
+              fs.writeFileSync("./icons/icon-512.png", png);
+            '
+          fi
 
           node -e '
             const fs = require("fs");
-            const iconUrl = process.env.ICON_URL || "https://joker546456.github.io/piggy-ledger/manifest.json";
             const manifest = {
               packageId: "io.github.joker546456.piggyledger",
               host: "joker546456.github.io",
@@ -77,15 +134,15 @@ jobs:
               backgroundColor: "#FFFFFF",
               enableNotifications: false,
               startUrl: "/piggy-ledger/",
-              iconUrl,
-              maskableIconUrl: iconUrl,
+              iconUrl: "./icons/icon-512.png",
+              maskableIconUrl: "./icons/icon-512.png",
               splashScreenFadeOutDuration: 300,
               signingKey: { path: "./keystore.jks", alias: "android" },
               appVersionName: "1.0.0",
               appVersionCode: 1,
               shortcuts: [],
               generatorApp: "bubblewrap-cli",
-              webManifestUrl: process.env.MANIFEST_URL,
+              webManifestUrl: process.env.MANIFEST_URL || "https://joker546456.github.io/piggy-ledger/manifest.json",
               fallbackType: "customtabs",
               features: {},
               alphaDependencies: { enabled: false },
@@ -106,15 +163,17 @@ jobs:
           cat <<EOF > ~/.bubblewrap/config.json
           {
             "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "$ANDROID_HOME"
+            "androidSdkPath": "$ANDROID_SDK_ROOT"
           }
           EOF
 
           yes | bubblewrap update --appVersionName=1.0.0 --appVersionCode=1 --skipPwaValidation || true
           yes | bubblewrap build --skipPwaValidation
           find . -name "*.apk" -ls
-      - uses: actions/upload-artifact@v4
+
+      - name: Upload APK
         if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: piggy-ledger-apk
           path: android-build/**/*.apk
