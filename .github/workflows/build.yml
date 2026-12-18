@@ -17,13 +17,20 @@ jobs:
           java-version: '17'
       - name: Install Bubblewrap CLI
         run: npm install -g @bubblewrap/cli
+      - name: Configure Bubblewrap (skip prompts)
+        run: |
+          mkdir -p ~/.bubblewrap
+          cat <<EOF > ~/.bubblewrap/config.json
+          {
+            "jdkPath": "$JAVA_HOME",
+            "androidSdkPath": "/usr/local/lib/android/sdk"
+          }
+          EOF
       - name: Init and Build TWA
-        env:
-          ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
           mkdir -p android-build
           cd android-build
-          printf "n\n%s\n" "$JAVA_HOME" | bubblewrap init --manifest="${{ vars.PWA_MANIFEST_URL }}"
+          bubblewrap init --manifest="${{ vars.PWA_MANIFEST_URL }}" --yes
           bubblewrap build
       - uses: actions/upload-artifact@v4
         with:
