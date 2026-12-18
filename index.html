@@ -107,6 +107,10 @@
       font-weight: 700;
       white-space: nowrap;
     }
+    .budget-row input {
+      flex: 1;
+      min-width: 0;
+    }
     form {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -139,8 +143,10 @@
       background: #faf9f6;
       color: var(--text);
       font-size: 12px;
-      padding: 6px 10px;
+      padding: 9px 11px;
       width: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
       cursor: pointer;
     }
     .btn-danger {
@@ -148,8 +154,10 @@
       background: #fdf2f1;
       color: var(--danger);
       font-size: 12px;
-      padding: 6px 10px;
+      padding: 9px 11px;
       width: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
       cursor: pointer;
     }
     .list-head {
@@ -247,8 +255,9 @@
     <section class="card">
       <div class="budget-row">
         <label for="budgetInput">設定預算</label>
-        <input id="budgetInput" type="number" min="0" step="1" placeholder="輸入預算（例如 2000）" />
+        <input id="budgetInput" type="number" min="0" step="1" autocomplete="off" inputmode="numeric" placeholder="輸入預算（例如 2000）" />
         <button type="button" id="saveBudget" class="btn-ghost">儲存</button>
+        <button type="button" id="resetBudget" class="btn-danger">預算歸零</button>
       </div>
     </section>
 
@@ -410,6 +419,15 @@
     $("saveBudget").addEventListener("click", () => {
       const val = Math.max(0, Number($("budgetInput").value || 0));
       state.budgets[currentMonth] = val;
+      saveState(state);
+      render();
+    });
+
+    $("resetBudget").addEventListener("click", () => {
+      const ok = confirm(`確定要將 ${currentMonth} 的預算歸零嗎？`);
+      if (!ok) return;
+      state.budgets[currentMonth] = 0;
+      $("budgetInput").value = "";
       saveState(state);
       render();
     });
