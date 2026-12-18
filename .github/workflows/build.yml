@@ -15,21 +15,17 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - uses: android-actions/setup-android@v3
       - name: Install Bubblewrap CLI
         run: npm install -g @bubblewrap/cli
-      - name: Configure Bubblewrap
-        run: |
-          mkdir -p ~/.bubblewrap
-          cat <<EOF > ~/.bubblewrap/config.json
-          {
-            "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "/usr/local/lib/android/sdk"
-          }
-          EOF
-      - name: Generate keystore and twa-manifest.json
+      - name: Build TWA APK
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: android123
+          BUBBLEWRAP_KEY_PASSWORD: android123
         run: |
           mkdir -p android-build
           cd android-build
+
           keytool -genkeypair -v \
             -keystore ./keystore.jks \
             -alias android \
@@ -39,15 +35,25 @@ jobs:
             -storepass android123 \
             -keypass android123 \
             -dname "CN=PiggyLedger, OU=App, O=PiggyLedger, L=Taipei, S=TW, C=TW"
+
+          # 自動抓 manifest.json 第一張圖示；抓不到就用 repo 內現有圖示或跳過下載
+          MANIFEST_URL="${{ vars.PWA_MANIFEST_URL }}"
+          ICON_URL=$(curl -fsSL "$MANIFEST_URL" | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            const icon = (d.icons && d.icons[0] && d.icons[0].src) || "";
+            if (icon) console.log(new URL(icon, process.argv[1]).toString());
+          ' "$MANIFEST_URL" 2>/dev/null || true)
+
           node -e '
             const fs = require("fs");
+            const iconUrl = process.env.ICON_URL || "https://joker546456.github.io/piggy-ledger/manifest.json";
             const manifest = {
               packageId: "io.github.joker546456.piggyledger",
               host: "joker546456.github.io",
               name: "Piggy Ledger",
               launcherName: "Piggy Ledger",
               display: "standalone",
-              themeColor: "#FFFFFF",
+              themeColor: "#F4A261",
               themeColorDark: "#000000",
               navigationColor: "#000000",
               navigationColorDark: "#000000",
@@ -56,18 +62,15 @@ jobs:
               backgroundColor: "#FFFFFF",
               enableNotifications: false,
               startUrl: "/piggy-ledger/",
-              iconUrl: "https://joker546456.github.io/piggy-ledger/icons/icon-512.png",
-              maskableIconUrl: "https://joker546456.github.io/piggy-ledger/icons/icon-512.png",
+              iconUrl,
+              maskableIconUrl: iconUrl,
               splashScreenFadeOutDuration: 300,
-              signingKey: {
-                path: "./keystore.jks",
-                alias: "android"
-              },
+              signingKey: { path: "./keystore.jks", alias: "android" },
               appVersionName: "1.0.0",
               appVersionCode: 1,
               shortcuts: [],
               generatorApp: "bubblewrap-cli",
-              webManifestUrl: "https://joker546456.github.io/piggy-ledger/manifest.json",
+              webManifestUrl: process.env.MANIFEST_URL,
               fallbackType: "customtabs",
               features: {},
               alphaDependencies: { enabled: false },
@@ -75,7 +78,7 @@ jobs:
               isChromeOSOnly: false,
               isMetaQuest: false,
               fullScopeUrl: "https://joker546456.github.io/piggy-ledger/",
-              minSdkVersion: 21,
+              minSdkVersion: 24,
               orientation: "default",
               fingerprints: [],
               additionalTrustedOrigins: [],
@@ -83,14 +86,17 @@ jobs:
             };
             fs.writeFileSync("twa-manifest.json", JSON.stringify(manifest, null, 2));
           '
-      - name: Update and Build APK
-        env:
-          BUBBLEWRAP_KEYSTORE_PASSWORD: android123
-          BUBBLEWRAP_KEY_PASSWORD: android123
-        run: |
-          cd android-build
-          bubblewrap update --appVersionName=1.0.0 --appVersionCode=1 --skipPwaValidation || true
-          printf "android123\nandroid123\n" | bubblewrap build --skipPwaValidation || bubblewrap build --skipPwaValidation
+
+          mkdir -p ~/.bubblewrap
+          cat <<EOF > ~/.bubblewrap/config.json
+          {
+            "jdkPath": "$JAVA_HOME",
+            "androidSdkPath": "$ANDROID_HOME"
+          }
+          EOF
+
+          yes | bubblewrap update --appVersionName=1.0.0 --appVersionCode=1 --skipPwaValidation || true
+          yes | bubblewrap build --skipPwaValidation
           find . -name "*.apk" -ls
       - uses: actions/upload-artifact@v4
         if: always()
