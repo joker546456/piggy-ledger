@@ -2,35 +2,245 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F4A261" />
   <title>Piggy Ledger</title>
   <link rel="manifest" href="./manifest.json" />
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --card: #ffffff;
+      --text: #1f2421;
+      --muted: #6b726e;
+      --accent: #e76f51;
+      --accent-soft: #fdebe5;
+      --border: #e7e2d8;
+      --danger: #c0392b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: radial-gradient(circle at top, #fff6ea 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100dvh;
+      padding: 20px 14px 48px;
+    }
+    .app {
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    .hero {
+      background: linear-gradient(135deg, #f4a261 0%, #e76f51 100%);
+      color: #fff;
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 12px 28px rgba(231, 111, 81, 0.22);
+      margin-bottom: 14px;
+    }
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      opacity: 0.92;
+    }
+    .total {
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin: 8px 0 2px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 4px 16px rgba(31, 36, 33, 0.04);
+      margin-bottom: 14px;
+    }
+    form {
+      display: grid;
+      grid-template-columns: 1.2fr 0.9fr 1fr;
+      gap: 10px;
+    }
+    input, select, button {
+      font: inherit;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 11px 12px;
+      background: #fff;
+      color: var(--text);
+      width: 100%;
+    }
+    input:focus, select:focus {
+      outline: 2px solid rgba(231, 111, 81, 0.3);
+      border-color: var(--accent);
+    }
+    .btn-primary {
+      grid-column: 1 / -1;
+      border: none;
+      background: var(--text);
+      color: #fff;
+      font-weight: 700;
+      padding: 12px;
+      cursor: pointer;
+    }
+    .btn-primary:active { transform: scale(0.99); }
+    .list-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .items {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 8px;
+    }
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: #faf9f6;
+      border: 1px solid #efece4;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-right: 6px;
+      font-weight: 600;
+    }
+    .item-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+    }
+    .del {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      width: auto;
+    }
+    .del:hover { color: var(--danger); }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 22px 8px;
+      font-size: 14px;
+    }
+    @media (max-width: 480px) {
+      form { grid-template-columns: 1fr 1fr; }
+      #item { grid-column: 1 / -1; }
+    }
+  </style>
 </head>
 <body>
-  <main style="font-family:sans-serif;max-width:480px;margin:24px auto;padding:0 16px;">
-    <h1>Piggy Ledger</h1>
-    <form id="f">
-      <input id="item" placeholder="項目（例如：烏龍綠）" required />
-      <input id="amt" type="number" placeholder="金額" required />
-      <button type="submit">記一筆</button>
-    </form>
-    <ul id="list"></ul>
+  <main class="app">
+    <section class="hero">
+      <div class="hero-top">
+        <span>Piggy Ledger</span>
+        <span id="count">0 筆紀錄</span>
+      </div>
+      <div class="total" id="total">$0</div>
+      <div style="font-size:13px;opacity:0.9;">本機自動儲存（localStorage）</div>
+    </section>
+
+    <section class="card">
+      <form id="f">
+        <input id="item" placeholder="項目（例如：無糖烏龍綠）" required />
+        <select id="cat">
+          <option value="餐飲">餐飲</option>
+          <option value="交通">交通</option>
+          <option value="日用">日用</option>
+          <option value="娛樂">娛樂</option>
+        </select>
+        <input id="amt" type="number" min="0" step="1" placeholder="金額" required />
+        <button class="btn-primary" type="submit">記一筆</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="list-head">
+        <span>近期明細</span>
+        <button id="clearAll" type="button" class="del" style="font-size:12px;">清空全部</button>
+      </div>
+      <ul id="list" class="items"></ul>
+    </section>
   </main>
+
   <script>
-    const key = "piggy-ledger-items";
-    const list = document.getElementById("list");
-    const load = () => JSON.parse(localStorage.getItem(key) || "[]");
-    const render = () => {
-      list.innerHTML = load().map(x => `<li>${x.item}：$${x.amt}</li>`).join("");
-    };
-    document.getElementById("f").addEventListener("submit", e => {
+    const KEY = "piggy-ledger-items";
+    const $ = (id) => document.getElementById(id);
+    const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
+    const save = (rows) => localStorage.setItem(KEY, JSON.stringify(rows));
+
+    function render() {
+      const rows = load();
+      const sum = rows.reduce((acc, r) => acc + Number(r.amt || 0), 0);
+      $("total").textContent = `$${sum.toLocaleString()}`;
+      $("count").textContent = `${rows.length} 筆紀錄`;
+
+      if (!rows.length) {
+        $("list").innerHTML = `<li class="empty">還沒有記帳資料，先記一筆看看吧。</li>`;
+        return;
+      }
+      $("list").innerHTML = rows.map((r, i) => `
+        <li class="item">
+          <div>
+            <span class="tag">${r.cat || "其他"}</span>
+            <span>${r.item}</span>
+          </div>
+          <div class="item-right">
+            <span>-$${Number(r.amt).toLocaleString()}</span>
+            <button class="del" type="button" data-i="${i}" title="刪除">✕</button>
+          </div>
+        </li>
+      `).join("");
+    }
+
+    $("f").addEventListener("submit", (e) => {
       e.preventDefault();
-      const items = load();
-      items.unshift({ item: item.value, amt: amt.value });
-      localStorage.setItem(key, JSON.stringify(items));
+      const rows = load();
+      rows.unshift({
+        item: $("item").value.trim(),
+        cat: $("cat").value,
+        amt: Number($("amt").value)
+      });
+      save(rows);
       e.target.reset();
+      $("cat").value = "餐飲";
       render();
     });
+
+    $("list").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-i]");
+      if (!btn) return;
+      const rows = load();
+      rows.splice(Number(btn.dataset.i), 1);
+      save(rows);
+      render();
+    });
+
+    $("clearAll").addEventListener("click", () => {
+      if (!load().length) return;
+      save([]);
+      render();
+    });
+
     render();
   </script>
 </body>
