@@ -1,26 +1,37 @@
-name: Build Android APK
-
-on:
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-      - run: npm install -g @bubblewrap/cli
-      - run: |
-          mkdir -p android-build && cd android-build
-          bubblewrap init --manifest="${{ vars.PWA_MANIFEST_URL }}" --yes
-          bubblewrap build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: piggy-ledger-apk
-          path: android-build/app-release-signed.apk
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Piggy Ledger</title>
+  <link rel="manifest" href="./manifest.json" />
+</head>
+<body>
+  <main style="font-family:sans-serif;max-width:480px;margin:24px auto;padding:0 16px;">
+    <h1>Piggy Ledger</h1>
+    <form id="f">
+      <input id="item" placeholder="項目（例如：烏龍綠）" required />
+      <input id="amt" type="number" placeholder="金額" required />
+      <button type="submit">記一筆</button>
+    </form>
+    <ul id="list"></ul>
+  </main>
+  <script>
+    const key = "piggy-ledger-items";
+    const list = document.getElementById("list");
+    const load = () => JSON.parse(localStorage.getItem(key) || "[]");
+    const render = () => {
+      list.innerHTML = load().map(x => `<li>${x.item}：$${x.amt}</li>`).join("");
+    };
+    document.getElementById("f").addEventListener("submit", e => {
+      e.preventDefault();
+      const items = load();
+      items.unshift({ item: item.value, amt: amt.value });
+      localStorage.setItem(key, JSON.stringify(items));
+      e.target.reset();
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>
