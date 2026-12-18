@@ -19,11 +19,11 @@ jobs:
         run: npm install -g @bubblewrap/cli
       - name: Init and Build TWA
         env:
-          JAVA_HOME: ${{ env.JAVA_HOME }}
+          ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
           mkdir -p android-build
           cd android-build
-          printf "n\n" | bubblewrap init --manifest="${{ vars.PWA_MANIFEST_URL }}"
+          printf "n\n%s\n" "$JAVA_HOME" | bubblewrap init --manifest="${{ vars.PWA_MANIFEST_URL }}"
           bubblewrap build
       - uses: actions/upload-artifact@v4
         with:
