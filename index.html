@@ -292,7 +292,7 @@
     const getWeekRange = (refDateStr) => {
       const [y, m, day] = refDateStr.split("-").map(Number);
       const ref = new Date(y, m - 1, day);
-      const weekday = (ref.getDay() + 6) % 7; // 週一為 0
+      const weekday = (ref.getDay() + 6) % 7;
       const start = new Date(y, m - 1, day - weekday);
       const end = new Date(y, m - 1, day - weekday + 6);
       return { start: formatDateLocal(start), end: formatDateLocal(end) };
@@ -304,11 +304,10 @@
       return { budgets: {}, entries: [] };
     };
 
-    const saveState = (state) => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const saveState = (next) => localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
 
     let state = loadState();
-    const initialToday = todayStr();
-    let currentMonth = initialToday.slice(0, 7);
+    let currentMonth = todayStr().slice(0, 7);
 
     function shiftMonth(ym, delta) {
       const [y, m] = ym.split("-").map(Number);
@@ -317,11 +316,15 @@
     }
 
     function syncInputsForMonth() {
-      $("monthInput").value = currentMonth;
-      $("budgetInput").value = state.budgets[currentMonth] ?? "";
+      const monthEl = $("monthInput");
+      if (monthEl) {
+        monthEl.value = currentMonth;
+        monthEl.defaultValue = currentMonth;
+      }
+      if ($("budgetInput")) $("budgetInput").value = state.budgets[currentMonth] ?? "";
       const today = todayStr();
-      $("dateInput").value = today.startsWith(currentMonth) ? today : `${currentMonth}-01`;
-      $("filterDate").value = "";
+      if ($("dateInput")) $("dateInput").value = today.startsWith(currentMonth) ? today : `${currentMonth}-01`;
+      if ($("filterDate")) $("filterDate").value = "";
     }
 
     function render() {
@@ -386,4 +389,92 @@
                     <span class="tag">${x.cat}</span>
                     <span>${x.item}</span>
                   </div>
-                  <div class="item-right
+                  <div class="item-right">
+                    <span>-$${Number(x.amt).toLocaleString()}</span>
+                    <button class="del" type="button" data-del="${x.id}" title="刪除">✕</button>
+                  </div>
+                </li>
+              `).join("")}
+            </ul>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function applyNowMonth() {
+      currentMonth = todayStr().slice(0, 7);
+      syncInputsForMonth();
+      render();
+    }
+
+    $("saveBudget").addEventListener("click", () => {
+      const val = Math.max(0, Number($("budgetInput").value || 0));
+      state.budgets[currentMonth] = val;
+      saveState(state);
+      render();
+    });
+
+    $("entryForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const date = $("dateInput").value;
+      const item = $("itemInput").value.trim();
+      const cat = $("catInput").value;
+      const amt = Math.max(0, Number($("amtInput").value || 0));
+      if (!date || !item || !amt) return;
+
+      state.entries.push({ id: Date.now(), date, item, cat, amt });
+      saveState(state);
+      currentMonth = date.slice(0, 7);
+      syncInputsForMonth();
+      $("itemInput").value = "";
+      $("amtInput").value = "";
+      render();
+    });
+
+    $("groups").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-del]");
+      if (!btn) return;
+      const id = Number(btn.dataset.del);
+      state.entries = state.entries.filter((x) => x.id !== id);
+      saveState(state);
+      render();
+    });
+
+    $("resetMonth").addEventListener("click", () => {
+      const ok = confirm(`確定要歸零 ${currentMonth} 的所有記帳紀錄嗎？`);
+      if (!ok) return;
+      state.entries = state.entries.filter((x) => !x.date.startsWith(currentMonth));
+      saveState(state);
+      render();
+    });
+
+    $("monthInput").addEventListener("change", (e) => {
+      if (!e.target.value) return;
+      currentMonth = e.target.value;
+      syncInputsForMonth();
+      render();
+    });
+
+    $("prevMonth").addEventListener("click", () => {
+      currentMonth = shiftMonth(currentMonth, -1);
+      syncInputsForMonth();
+      render();
+    });
+
+    $("nextMonth").addEventListener("click", () => {
+      currentMonth = shiftMonth(currentMonth, 1);
+      syncInputsForMonth();
+      render();
+    });
+
+    $("filterDate").addEventListener("change", render);
+    $("clearFilter").addEventListener("click", () => {
+      $("filterDate").value = "";
+      render();
+    });
+
+    window.addEventListener("DOMContentLoaded", applyNowMonth);
+    applyNowMonth();
+  </script>
+</body>
+</html>
