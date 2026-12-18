@@ -17,7 +17,7 @@ jobs:
           java-version: '17'
       - name: Install Bubblewrap CLI
         run: npm install -g @bubblewrap/cli
-      - name: Configure Bubblewrap (skip prompts)
+      - name: Configure Bubblewrap
         run: |
           mkdir -p ~/.bubblewrap
           cat <<EOF > ~/.bubblewrap/config.json
@@ -26,13 +26,74 @@ jobs:
             "androidSdkPath": "/usr/local/lib/android/sdk"
           }
           EOF
-      - name: Init and Build TWA
+      - name: Generate keystore and twa-manifest.json
         run: |
           mkdir -p android-build
           cd android-build
-          bubblewrap init --manifest="${{ vars.PWA_MANIFEST_URL }}" --yes
-          bubblewrap build
+          keytool -genkeypair -v \
+            -keystore ./keystore.jks \
+            -alias android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass android123 \
+            -keypass android123 \
+            -dname "CN=PiggyLedger, OU=App, O=PiggyLedger, L=Taipei, S=TW, C=TW"
+          node -e '
+            const fs = require("fs");
+            const manifest = {
+              packageId: "io.github.joker546456.piggyledger",
+              host: "joker546456.github.io",
+              name: "Piggy Ledger",
+              launcherName: "Piggy Ledger",
+              display: "standalone",
+              themeColor: "#FFFFFF",
+              themeColorDark: "#000000",
+              navigationColor: "#000000",
+              navigationColorDark: "#000000",
+              navigationDividerColor: "#000000",
+              navigationDividerColorDark: "#000000",
+              backgroundColor: "#FFFFFF",
+              enableNotifications: false,
+              startUrl: "/piggy-ledger/",
+              iconUrl: "https://joker546456.github.io/piggy-ledger/icons/icon-512.png",
+              maskableIconUrl: "https://joker546456.github.io/piggy-ledger/icons/icon-512.png",
+              splashScreenFadeOutDuration: 300,
+              signingKey: {
+                path: "./keystore.jks",
+                alias: "android"
+              },
+              appVersionName: "1.0.0",
+              appVersionCode: 1,
+              shortcuts: [],
+              generatorApp: "bubblewrap-cli",
+              webManifestUrl: "https://joker546456.github.io/piggy-ledger/manifest.json",
+              fallbackType: "customtabs",
+              features: {},
+              alphaDependencies: { enabled: false },
+              enableSiteSettingsShortcut: true,
+              isChromeOSOnly: false,
+              isMetaQuest: false,
+              fullScopeUrl: "https://joker546456.github.io/piggy-ledger/",
+              minSdkVersion: 21,
+              orientation: "default",
+              fingerprints: [],
+              additionalTrustedOrigins: [],
+              retainedHashes: []
+            };
+            fs.writeFileSync("twa-manifest.json", JSON.stringify(manifest, null, 2));
+          '
+      - name: Update and Build APK
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: android123
+          BUBBLEWRAP_KEY_PASSWORD: android123
+        run: |
+          cd android-build
+          bubblewrap update --appVersionName=1.0.0 --appVersionCode=1 --skipPwaValidation || true
+          printf "android123\nandroid123\n" | bubblewrap build --skipPwaValidation || bubblewrap build --skipPwaValidation
+          find . -name "*.apk" -ls
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: piggy-ledger-apk
           path: android-build/**/*.apk
